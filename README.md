@@ -1,0 +1,24 @@
+# Wraeclast OS
+A dependency-free, static PoE2 1.0 endgame dashboard for Conquerors of Wraeclast.
+
+## Deploy on GitHub Pages
+1. Create a public repository named `wraeclast-os`. Upload the contents of this archive to its root, including the hidden `.github` folder.
+2. On GitHub, open **Settings → Pages**, choose **GitHub Actions** as the source. In **Actions**, run **Publish Wraeclast OS** manually if required. The Pages workflow deploys on pushes and attempts to refresh the GGG hourly market digest every hour.
+3. Open the deployment URL shown by GitHub Pages (typically https://YOUR-USERNAME.github.io/wraeclast-os/).
+4. Alternatively choose **Deploy from a branch** → main → /(root). The site works without the workflow but automatic server-side market refresh is not available. Use Refresh market or import JSON.
+
+There are no credentials, server secrets, or account data required. The page uses browser-local storage and can export/import its complete save. No automatic trading.
+
+## Run locally
+Open index.html directly, or start a static server with `python3 -m http.server 8000`. For smoke tests, run `node smoke.cjs` on Node 22+.
+
+## Included
+- 9×9 square/isometric temple grid, editable screenshot reconstruction, room library, offers, restricted slots, medallion tracking, estimated tiers, partial base effects, reachability, and illustrative loss preview.
+- Reused Exile Forge recipe catalog, cost/probability model, editable quote inputs, shopping list and official trade searches.
+- Reused Exile Exchange calculation engine, historical hourly snapshot, whole-lot routes, price buffer, depth and gold filters, manual live quotes.
+- Profit ledger and complete JSON export/import.
+
+## Data and limitations
+- Room rules are from 1.0 sources: https://poe2db.tw/us/Atziris_Temple and https://ninthskygames.com/en/poe2/temple-planner. The guide is based on https://ninthskygames.com/en/poe2/guides/poe2-temple-of-atzoatl-guide. Placement adjacency is approximate, the loss preview is illustrative, and room names not discernible in the supplied screenshot are marked Unknown.
+- Embedded crafting and exchange reports are distinct historical snapshots from the existing tools. Each shows its actual timestamp. The hourly GGG digest gives past traded volumes and averages, not the live in-game order book. Quote gear in-game or on official trade. The workflow is ready but must be enabled and verified in the actual repository.
+- The user-specific saved state of existing private sites has not been migrated; this package includes public game data, recipe templates and rules, not private server records or secret credentials. Existing sites are unchanged.
