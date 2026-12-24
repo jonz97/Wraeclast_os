@@ -4,7 +4,7 @@ on:
     branches: [main]
   workflow_dispatch:
   schedule:
-    - cron: '17,47 * * * *'
+    - cron: '5,15,25,35,45,55 * * * *'
 permissions:
   contents: read
   pages: write
@@ -26,7 +26,7 @@ jobs:
       - name: Prepare site and latest market report
         run: |
           mkdir -p public-site
-          cp index.html style.css app.js data.js temple-guides.js temple-layouts.js game-icons.js premium-crafts.js public-site/
+          cp index.html style.css app.js data.js temple-guides.js temple-layouts.js game-icons.js premium-crafts.js wraeclast.webp public-site/
           python3 scripts/fetch-market.py public-site/market.json
       - uses: actions/upload-pages-artifact@v3
         with:

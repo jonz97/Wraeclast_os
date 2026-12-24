@@ -1,9 +1,9 @@
-# Wraeclast OS v1.2.0
+# Wraeclast OS v1.3.0
 A dependency-free, static PoE2 1.0 endgame dashboard for Conquerors of Wraeclast.
 
 ## Deploy on GitHub Pages
 1. Create a public repository named `wraeclast-os`. Upload the contents of this archive to its root, including the hidden `.github` folder.
-2. On GitHub, open **Settings → Pages**, choose **GitHub Actions** as the source. In **Actions**, run **Publish Wraeclast OS** manually if required. The Pages workflow deploys on pushes and checks for the latest completed GGG hourly market digest twice an hour (GitHub schedule is best-effort).
+2. On GitHub, open **Settings → Pages**, choose **GitHub Actions** as the source. In **Actions**, run **Publish Wraeclast OS** manually if required. The Pages workflow deploys on pushes and checks for the latest completed GGG hourly market digest up to six times an hour (GitHub schedule is best-effort).
 3. Open the deployment URL shown by GitHub Pages (typically https://YOUR-USERNAME.github.io/wraeclast-os/).
 4. Alternatively choose **Deploy from a branch** → main → /(root). The site works without the workflow but automatic server-side market refresh is not available. Use Refresh market or import JSON.
 
@@ -33,3 +33,11 @@ Open index.html directly, or start a static server with `python3 -m http.server 
 - Three original target schematics: Atziri progression, Forge & pack farm, and Permanent snake. Loading targets preserves the recorded board. Target occupancy, stage progress and offered cards determine the next move. The player can record the green slots shown for each card; otherwise the suggestions are estimates, not game-validated placements.
 - Actual room and currency icons are referenced from the PoE2DB CDN (https://poe2db.tw/us/Atziris_Temple) and public game currency metadata/CDN. Original game artwork belongs to Grinding Gear Games; the app is unofficial. Text and fallback symbols remain usable if external assets fail.
 - Twelve additional premium crafting projects (20–100 Divine **target** bands), with relevant trade searches, editable material and base costs, comparable finished sale quotes, manual success probability, and stop checkpoints. The target bands are not verified prices or guaranteed returns. Existing browser recipes and saved boards are retained when the catalogue migrates.
+
+
+## Version 1.3 / Market desk
+- Reuses the warm amber visual design and original header art from the user's Exile Exchange site. A responsive workspace navigation, market rate strip, featured opportunities, searchable route table, buy/sell quantities and gold-efficiency sorting are added.
+- Official GGG Currency Exchange API (https://www.pathofexile.com/developer/docs/reference#currencyexchange) publishes completed hourly history only. The browser checks once per minute for a newer completed report; GitHub schedules the cache refresh every ten minutes (best effort). The UI displays the actual report window, age, pending hour and most recent attempted check, never pretending a refreshed page is a live order book.
+- Live lot verification: manually enter each exact whole-currency give/receive amount, check the in-game stock and confirm. Confirmations and rate overrides expire after 60 seconds. The checked route stays separate from the scanner and recalculates the wallet, return and estimated gold from amounts supplied by the user. No automation of trading or unsupported internal API.
+- Crafting supports Exalted, Chaos and Divine quote units and budget conversions, including manual conversion-rate overrides. The gear search opens official trade without a maximum-price cap. A budget/ROI ceiling is not a listing price. Existing quotes are preserved but gear is excluded from recommendations unless the player enters or confirms actual base and comparable finished-item asks within 15 minutes. No matching bases blocks a recipe. Official trade requires the player's own sign-in; there is no automatic real-time gear listing feed or fabricated gear price.
+- This product is not affiliated with or endorsed by Grinding Gear Games.
