@@ -146,3 +146,37 @@ input:focus,select:focus,textarea:focus{border-color:var(--gold)!important}
 
 .currency-sprite{display:block;width:100%;height:100%;background-image:url(currency-atlas.webp);background-repeat:no-repeat;background-size:1000% 900%;filter:drop-shadow(0 1px 2px #0009)}
 .desk-ratebar .icon-wrap{width:24px;height:24px}
+
+/* Weapon lab — compact market-desk visual language */
+.wl-page{display:grid;gap:16px;min-width:0}
+.wl-page .desk-ratebar{margin:0}
+.wl-hero{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:25px 22px;background:linear-gradient(90deg,#1b140eea,#1b140e30),url(wraeclast.webp) center 45%/cover;border:1px solid var(--line,#584631);border-radius:9px}
+.wl-hero h1{margin:0 0 6px;font-size:clamp(25px,3vw,37px);line-height:1.1;letter-spacing:-.045em}
+.wl-hero .sub{margin:0;color:#c9b69d}
+.wl-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.wl-kpis .kpi{min-width:0}
+.wl-banner{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 16px;background:#44301955;border:1px solid #89632b;border-radius:8px;color:#e9c992}
+.wl-banner b{font-size:15px}.wl-banner p{font-size:13px;margin:5px 0 0;color:#cdb997}.wl-banner.wl-positive{background:#17432d55;border-color:#3b7654;color:#a1e3b4}
+.wl-panel{min-width:0;padding:18px}.wl-panel h2{margin-bottom:6px}.wl-panel h3{margin:0 0 5px}.wl-panel .paneltitle{align-items:start}.wl-panel .paneltitle .help{margin:3px 0}
+.wl-config{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:15px 0}.wl-config.wl-base{grid-template-columns:1.8fr 0.65fr .9fr 1.5fr .75fr .75fr}
+.wl-field{display:flex;flex-direction:column;min-width:0;gap:6px;font-size:12px;color:#bcb09e}
+.wl-field input,.wl-field select,.wl-price-entry input,.wl-price-entry select,.wl-affixes select{width:100%;min-width:0;min-height:36px;border:1px solid #5a4a38;border-radius:5px;background:#1a120e;color:#eee3d5;padding:7px 8px;font:inherit}
+.wl-field input:focus,.wl-field select:focus,.wl-price-entry input:focus,.wl-affixes select:focus{outline:1px solid #e3ac59}
+.wl-presets{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:16px 0}
+.wl-preset{display:flex;flex-direction:column;align-items:start;gap:4px;min-width:0;text-align:left;border-radius:6px;border:1px solid #59432c;background:#2a1f15;color:#f2e5d2;padding:11px;cursor:pointer}
+.wl-preset.active{border-color:#d8a14e;background:#4d351c;color:#f7d794}.wl-preset small{font-size:11px;color:#bdaa90;line-height:1.4}
+.wl-main{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(300px,1fr);gap:14px;align-items:start}
+.wl-tabs{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0}.wl-tabs .btn{font-size:12px}
+.wl-weight-summary{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}
+.wl-weight-summary>div,.wl-details>div{background:#1d160f;border:1px solid #51432e;border-radius:6px;padding:10px;min-width:0}
+.wl-weight-summary small,.wl-details small{display:block;font-size:11px;color:#c0ae97}.wl-weight-summary b{display:block;font-size:22px;margin-top:4px;font-variant-numeric:tabular-nums}
+.wl-table-scroll{overflow:auto;max-width:100%}.wl-table-scroll table{min-width:600px;width:100%;border-collapse:collapse}.wl-affixes{font-size:12px}.wl-affixes th{white-space:nowrap;font-size:11px}.wl-affixes td{padding:9px 7px;vertical-align:top}.wl-affixes td:first-child{text-align:center}.wl-affixes td:nth-child(2){min-width:180px}.wl-affixes td:nth-child(4){min-width:110px}
+.wl-affixes input[type=checkbox]{accent-color:#daa44e;width:16px;height:16px;cursor:pointer}.wl-affixes summary{cursor:pointer;display:block;line-height:1.35}.wl-affixes summary::before{content:'▸ ';color:#c99b60}.wl-affixes details[open] summary::before{content:'▾ '}.wl-affixes summary small{display:block;color:#ac9b87;font-size:11px}.wl-affixes .wl-blocked{opacity:.6}.wl-affixes .wl-target{background:#274c3026}.wl-affixes select{min-height:30px;padding:4px;font-size:11px}.wl-tier-list{margin-top:7px;border-left:1px solid #6d5535;padding-left:8px;display:grid;gap:5px;font-size:11px}.wl-tier-list>div{display:grid;grid-template-columns:56px minmax(0,1fr) 48px;gap:5px}.wl-tier-list>div b{text-align:right}.wl-ineligible{opacity:.35}
+.wl-green{color:#74dcb2!important}.wl-warning{padding:10px;background:#65411f66;border:1px solid #af8248;border-radius:5px;color:#e9c48c;font-size:12px;margin:8px 0}
+.wl-manual{margin-top:16px}.wl-manual summary{cursor:pointer;color:#d8b77d;font-weight:600;font-size:13px}.wl-manual .wl-config{grid-template-columns:repeat(3,minmax(0,1fr))}
+.wl-prices{display:grid;gap:8px;margin-top:14px}.wl-price{display:grid;grid-template-columns:1.1fr minmax(128px,1fr);gap:8px;align-items:center;border-bottom:1px solid #59432c55;padding-bottom:8px}.wl-price label{min-width:0}.wl-price b{font-size:12px;display:block}.wl-price small{font-size:11px;color:#a99883;display:block;line-height:1.35;margin-top:3px}.wl-price-entry{display:grid;grid-template-columns:minmax(0,1fr) 70px;gap:5px}.wl-price-entry input{font-size:12px}.wl-price-entry select{font-size:12px}
+.wl-quote{display:grid;gap:10px;margin-top:12px}.wl-badge{display:inline-block;white-space:nowrap;width:max-content;font-size:11px;font-weight:700;border:1px solid #81613c;background:#392816;color:#eabf82;border-radius:5px;padding:5px 8px}.wl-badge.green{color:#98e0b7;border-color:#427554;background:#1a3827}.wl-badge.danger{color:#efb0a6;background:#46221e;border-color:#88534a}
+.wl-comparison{font-size:13px}.wl-comparison th{white-space:nowrap}.wl-comparison td{vertical-align:middle;white-space:nowrap}.wl-selected{background:#59412344}.wl-method{background:transparent;color:#f0e3d0;border:0;display:flex;gap:9px;align-items:center;text-align:left;cursor:pointer;padding:3px}.wl-method small{font-size:11px;color:#a99780;display:block;margin-top:4px}.wl-method .currency-icon{width:29px;height:29px}
+.wl-details{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:13px 0}.wl-details strong{display:block;margin-top:6px;font-size:18px;line-height:1.3;color:#eee0cd}.wl-details .help{margin:4px 0 0}.wl-risk{border-top:1px solid #5d472f;padding-top:12px;margin-top:16px}.wl-risk p{margin:0}.wl-steps{padding-left:22px;color:#dacdbb;font-size:14px;line-height:1.6}.wl-steps li{padding:4px 0}
+@media(max-width:1100px){.wl-main{grid-template-columns:1fr}.wl-config.wl-base{grid-template-columns:repeat(3,minmax(0,1fr))}.wl-price{grid-template-columns:1fr 1fr}.wl-prices{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.wl-price-entry{grid-template-columns:minmax(0,1fr) 67px}}
+@media(max-width:720px){.wl-hero{flex-direction:column;align-items:start;padding:18px}.wl-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.wl-banner{flex-direction:column;align-items:start}.wl-panel{padding:13px}.wl-config,.wl-config.wl-base{grid-template-columns:repeat(2,minmax(0,1fr))}.wl-presets{grid-template-columns:repeat(2,minmax(0,1fr))}.wl-prices{grid-template-columns:1fr}.wl-details{grid-template-columns:repeat(2,minmax(0,1fr))}.wl-manual .wl-config{grid-template-columns:1fr}.wl-weight-summary b{font-size:17px}.wl-panel .paneltitle{flex-wrap:wrap}}

@@ -1,4 +1,4 @@
-# Wraeclast OS v1.3.1
+# Wraeclast OS v1.4.0
 A dependency-free, static PoE2 1.0 endgame dashboard for Conquerors of Wraeclast.
 
 ## Deploy on GitHub Pages
@@ -43,3 +43,12 @@ Open index.html directly, or start a static server with `python3 -m http.server 
 - This product is not affiliated with or endorsed by Grinding Gear Games.
 
 The 90 currency icons from the original Exile Exchange are bundled in a lightweight local atlas (remaining icons retain their existing CDN/fallback behavior).
+
+## Weapon Crafting Lab (v1.4.0)
+
+The main Crafting Lab now opens a single-slam weapon model. Previous standard and premium recipe tools are retained under All crafting recipes (#recipes). The default is an 8 Divine bankroll, 2 Divine maximum total cash committed per attempt, 25% return-on-cost requirement, and a 5% quote discount editable by the user. Nothing is auto-purchased or assumed available.
+
+- The local tier snapshot contains 757 normal modifier tiers for five weapon classes (daggers, bows, quarterstaves, crossbows, wands). Source: https://poe2crafting.com/modifiers (patch 1.0.0, derived from PoE2DB); primary source https://poe2db.tw/us/. Dagger and quarterstaff prefix pool totals cross-checked at 44,655. Approximate or placeholder weights are explicitly flagged and cannot qualify without manually confirmed pool totals. No hidden or special affix mechanics are modeled.
+- A controlled single normal affix addition uses the chosen side (an Exaltation Omen or three occupied opposite affix slots), excludes blocked groups, respects item level, and compares normal (0), Greater (35), and Perfect (50) minimum modifier levels; best eligible tier retained for a group if none meets the floor. Sources: https://poe2db.tw/us/Crafting, https://poe2crafting.com/guides/poe2-greater-perfect-orbs, https://www.poe2wiki.net/wiki/Greater_Exalted_Orb.
+- Price inputs are user-entered Exalted/Chaos/Divine values. Hourly estimates are reference only. Base, hit and salvage prices must be confirmed from comparable available listings within 15 minutes; no matching base blocks a recommendation. No live gear-price scraping. Trade links open a broad uncorrupted rare base search, and require manual affix filtering.
+- Expected cost = base + setup + orb + side Omen + probability × finishing. Expected revenue = (p × hit sale + (1−p) × salvage) × (1−discount). Expected markup = (revenue − cost) / cost. The base ceiling and required hit-sale price are calculated, not market offers. Batch stress test uses worst cash outlay and no recycled proceeds. The quote inputs, saved candidates and past workspace persist locally.
