@@ -3,7 +3,7 @@ const store=new Map();const elements=new Map();
 function elem(sel){if(!elements.has(sel))elements.set(sel,{innerHTML:'',textContent:'',style:{},classList:{toggle(){},remove(){}},addEventListener(){},dataset:{}});return elements.get(sel)}
 const ctx=vm.createContext({console, Date, setTimeout,clearTimeout,URL,Blob,CompressionStream,Response,location:{hash:''},document:{title:'',querySelector:elem,querySelectorAll:()=>[],addEventListener(){}},localStorage:{getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v)},addEventListener(){},window:{confirm:()=>true}});
 const call=s=>vm.runInContext(s,ctx);
-call(fs.readFileSync('data.js','utf8')+'\n'+fs.readFileSync('temple-guides.js','utf8')+'\n'+fs.readFileSync('app.js','utf8'));
+call(fs.readFileSync('data.js','utf8')+'\n'+['temple-guides.js','temple-layouts.js','game-icons.js','premium-crafts.js'].map(p=>fs.readFileSync(p,'utf8')).join('\n')+'\n'+fs.readFileSync('app.js','utf8'));
 assert.equal((elem('#app').innerHTML.match(/role="gridcell"/g)||[]).length,81);
 assert.equal(call('Object.values(state.board).filter(x=>x.type==="golem").length'),2);
 assert.equal(call('state.offers.length'),6);
@@ -44,3 +44,34 @@ assert.equal(call('tierSuggestions()[0].tier'),2);
 call('go("exchange")');assert(elem('#app').innerHTML.includes('Report window'));
 call('go("settings")');assert(elem('#app').innerHTML.includes('Vault placement hints'));
 console.log('PASS: 81 board cells, screenshot, card placement, medallion inventory, layout editing, loss simulation, crafting math, arbitrage scan, ledger and persisted save; all pages rendered.');
+
+// v1.2 regression checks.
+assert.equal(call('PremiumCrafts.list.length'),12);
+assert.equal(call('PremiumCrafts.list.every(r=>r.hit===null && r.items.slice(1).every(i=>i.key))'),true);
+assert.equal(call('mergePremium({...initial(),premiumCatalogVersion:0,recipes:clone(Recipes.starters)}).recipes.length'),call('Recipes.starters.length+12'));
+assert.equal(call('mergePremium(initial()).recipes.length'),call('initial().recipes.length'));
+assert.equal(call(`Object.entries(TempleLayouts.templates).every(([id,t])=>{
+ const g=TempleLayouts.goals(id),seen=new Set([76]),queue=[76];while(queue.length){for(const n of neighbors(queue.shift()))if(g[n]&&!g[n].junk&&!seen.has(n)){seen.add(n);queue.push(n)}}
+ return t.rows.length===9&&t.rows.every(r=>r.length===9)&&Object.entries(g).every(([i,v])=>v.junk||seen.has(+i))
+})`),true);
+call('state=initial();go("temple")');
+const before=call('JSON.stringify(state.board)');
+call('state.targetPlan="snake";render()');
+assert.equal(call('JSON.stringify(state.board)'),before);
+assert(elem('#app').innerHTML.includes('Permanent snake blueprint'));
+assert(elem('#app').innerHTML.includes('Step-by-step placement'));
+call('state.board={76:{type:"path",tier:1}};state.targetPlan="forge";state.strategy="snake";state.offers=["garrison","smithy"];state.offerSlots=[[77],[75]];state.med={};render()');
+assert.equal(call('guidedMoves().every(v=>v.confirmed&&[75,77].includes(v.tile))'),true);
+assert.equal(call('guidedMoves().length'),2);
+call('selectOffer(0);setTile(77)');
+assert.equal(call('state.board[77].type'),'garrison');
+assert.equal(call('state.placementHistory[0].tile'),77);
+assert.equal(call('state.offerSlots[0][0]'),75);
+assert.equal(call('guidedMoves()[0].tile'),75);
+assert.equal(call('roomIcon("garrison").includes("IconGarrison.webp")'),true);
+call('go("craft");state.craftTier="Premium 20–100 Div";state.recipeId=PremiumCrafts.list[0].id;render()');
+assert(elem('#app').innerHTML.includes('Premium 20–100 Div'));
+assert.equal(call('ev(currentRecipe()).missing'),true);
+call('state=initial();go("exchange")');
+assert(elem('#app').innerHTML.includes('currency-icon'));
+console.log('PASS: all target schematics connected, board preserved, confirmed placement and history, premium migration and no assumed hit rate, room/currency icons.');

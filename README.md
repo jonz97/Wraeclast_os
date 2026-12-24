@@ -1,4 +1,4 @@
-# Wraeclast OS v1.1.0
+# Wraeclast OS v1.2.0
 A dependency-free, static PoE2 1.0 endgame dashboard for Conquerors of Wraeclast.
 
 ## Deploy on GitHub Pages
@@ -27,3 +27,9 @@ Open index.html directly, or start a static server with `python3 -m http.server 
 - Original summaries of 1.0 community guides in `temple-guides.js`: boss progression and permanent snake options, source links, room reference, medallion reserve, ranked offers and patch-specific restricted placement counter.
 - Added all six Terraforming Research biome rooms, an Atziri marker and Secrets of the Ancients bonus tracking. Exact connections, tier calculations and destabilisation remain estimates.
 - Market report freshness is based on the end of its completed hour. The browser polls the published cache and can try the public endpoint when it is behind. No live order-book access; current manual prices must still be confirmed in game.
+
+
+## Version 1.2 / PoE2 1.0.1
+- Three original target schematics: Atziri progression, Forge & pack farm, and Permanent snake. Loading targets preserves the recorded board. Target occupancy, stage progress and offered cards determine the next move. The player can record the green slots shown for each card; otherwise the suggestions are estimates, not game-validated placements.
+- Actual room and currency icons are referenced from the PoE2DB CDN (https://poe2db.tw/us/Atziris_Temple) and public game currency metadata/CDN. Original game artwork belongs to Grinding Gear Games; the app is unofficial. Text and fallback symbols remain usable if external assets fail.
+- Twelve additional premium crafting projects (20–100 Divine **target** bands), with relevant trade searches, editable material and base costs, comparable finished sale quotes, manual success probability, and stop checkpoints. The target bands are not verified prices or guaranteed returns. Existing browser recipes and saved boards are retained when the catalogue migrates.
