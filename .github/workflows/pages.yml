@@ -4,7 +4,7 @@ on:
     branches: [main]
   workflow_dispatch:
   schedule:
-    - cron: '22 * * * *'
+    - cron: '17,47 * * * *'
 permissions:
   contents: read
   pages: write
@@ -21,10 +21,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/configure-pages@v5
+      - name: Smoke test
+        run: node smoke.cjs
       - name: Prepare site and latest market report
         run: |
           mkdir -p public-site
-          cp index.html style.css app.js data.js public-site/
+          cp index.html style.css app.js data.js temple-guides.js public-site/
           python3 scripts/fetch-market.py public-site/market.json
       - uses: actions/upload-pages-artifact@v3
         with:

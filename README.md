@@ -1,9 +1,9 @@
-# Wraeclast OS
+# Wraeclast OS v1.1.0
 A dependency-free, static PoE2 1.0 endgame dashboard for Conquerors of Wraeclast.
 
 ## Deploy on GitHub Pages
 1. Create a public repository named `wraeclast-os`. Upload the contents of this archive to its root, including the hidden `.github` folder.
-2. On GitHub, open **Settings → Pages**, choose **GitHub Actions** as the source. In **Actions**, run **Publish Wraeclast OS** manually if required. The Pages workflow deploys on pushes and attempts to refresh the GGG hourly market digest every hour.
+2. On GitHub, open **Settings → Pages**, choose **GitHub Actions** as the source. In **Actions**, run **Publish Wraeclast OS** manually if required. The Pages workflow deploys on pushes and checks for the latest completed GGG hourly market digest twice an hour (GitHub schedule is best-effort).
 3. Open the deployment URL shown by GitHub Pages (typically https://YOUR-USERNAME.github.io/wraeclast-os/).
 4. Alternatively choose **Deploy from a branch** → main → /(root). The site works without the workflow but automatic server-side market refresh is not available. Use Refresh market or import JSON.
 
@@ -20,5 +20,10 @@ Open index.html directly, or start a static server with `python3 -m http.server 
 
 ## Data and limitations
 - Room rules are from 1.0 sources: https://poe2db.tw/us/Atziris_Temple and https://ninthskygames.com/en/poe2/temple-planner. The guide is based on https://ninthskygames.com/en/poe2/guides/poe2-temple-of-atzoatl-guide. Placement adjacency is approximate, the loss preview is illustrative, and room names not discernible in the supplied screenshot are marked Unknown.
-- Embedded crafting and exchange reports are distinct historical snapshots from the existing tools. Each shows its actual timestamp. The hourly GGG digest gives past traded volumes and averages, not the live in-game order book. Quote gear in-game or on official trade. The workflow is ready but must be enabled and verified in the actual repository.
+- Embedded crafting and exchange reports are distinct historical snapshots from the existing tools. Each shows its actual timestamp. The hourly GGG digest gives past traded volumes and averages, not the live in-game order book. Quote gear in-game or on official trade. The workflow uses a validated previous public cache if the newest report is unavailable; it does not roll back a working site to older embedded prices.
 - The user-specific saved state of existing private sites has not been migrated; this package includes public game data, recipe templates and rules, not private server records or secret credentials. Existing sites are unchanged.
+
+## Version 1.1 / PoE2 1.0.1
+- Original summaries of 1.0 community guides in `temple-guides.js`: boss progression and permanent snake options, source links, room reference, medallion reserve, ranked offers and patch-specific restricted placement counter.
+- Added all six Terraforming Research biome rooms, an Atziri marker and Secrets of the Ancients bonus tracking. Exact connections, tier calculations and destabilisation remain estimates.
+- Market report freshness is based on the end of its completed hour. The browser polls the published cache and can try the public endpoint when it is behind. No live order-book access; current manual prices must still be confirmed in game.
