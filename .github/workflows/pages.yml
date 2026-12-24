@@ -7,6 +7,7 @@ on:
     - cron: '5,15,25,35,45,55 * * * *'
 permissions:
   contents: read
+  actions: read
   pages: write
   id-token: write
 concurrency:
@@ -30,6 +31,23 @@ jobs:
           python3 scripts/fetch-market.py public-site/market.json
       - uses: actions/upload-pages-artifact@v3
         with:
+          name: github-pages-${{ github.run_attempt }}
           path: public-site
+      - name: Wait for Pages artifact metadata
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_NAME: github-pages-${{ github.run_attempt }}
+        shell: bash
+        run: |
+          for retry in $(seq 1 15); do
+            count=$(gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/artifacts?per_page=100" --jq "[.artifacts[] | select(.name == \"$ARTIFACT_NAME\" and .expired == false)] | length" || true)
+            if [ "$count" = "1" ]; then exit 0; fi
+            echo "Waiting for artifact metadata ($retry/15)"
+            sleep 4
+          done
+          echo "Pages artifact not visible yet; retry the workflow."
+          exit 1
       - uses: actions/deploy-pages@v4
         id: deployment
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
