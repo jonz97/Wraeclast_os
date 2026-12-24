@@ -102,3 +102,6 @@ assert.equal(call('liveEvaluation(testPlan).result.error'),'');
 call('state.exchange.liveLots[planKey(testPlan)][0].at=Date.now()-LIVE_TTL-1000');
 assert.equal(call('liveEvaluation(testPlan).all'),false);
 console.log('PASS: Chaos conversion, actual quote freshness, no-match blocking, uncapped trade search, live lot verification and expiry.');
+
+assert.equal(call('currencyIcon("14").includes("currency-sprite")'),true);
+assert.equal(call('LocalCurrencyAtlas.ids.length'),90);
