@@ -1,4 +1,4 @@
-# Wraeclast OS v1.3.0
+# Wraeclast OS v1.3.1
 A dependency-free, static PoE2 1.0 endgame dashboard for Conquerors of Wraeclast.
 
 ## Deploy on GitHub Pages
