@@ -150,8 +150,18 @@ function premiumTradeQuery(r,finished,max){
 
 function stamp(epoch){return Number.isFinite(epoch)?new Date(epoch*1000).toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'}):'Unknown'}
 function age(epoch){const min=Math.floor((Date.now()/1000-(epoch+3600))/60);return min<0?'Report hour not completed':min===0?'Just completed':min<60?min+' min since report ended':Math.floor(min/60)+'h '+(min%60)+'m since report ended'}
-function reportPending(){return state.snapshot.epoch<(Math.floor(Date.now()/3600000)-1)*3600}
-function marketStatus(){const end=state.snapshot.epoch+3600,pending=reportPending();return '<div class="market-status"><div><b>Report window: '+stamp(state.snapshot.epoch)+' – '+stamp(end)+'</b><small>'+fmt(state.snapshot.pairs.length,0)+' supported base-currency pairs'+(state.snapshot.leagueMarkets?' / '+fmt(state.snapshot.leagueMarkets,0)+' league markets':'')+' · <span id="report-age">'+age(state.snapshot.epoch)+'</span>'+(pending?' · Newer report pending':' · Latest completed hour')+'</small></div><span class="chip '+(pending?'amber':'')+'">'+esc(state.snapshot.source||'Historical')+'</span></div>'}
+const completedHour=()=> (Math.floor(Date.now()/3600000)-1)*3600;
+const gggReport=hour=>'https://web.poecdn.com/api/currency-exchange/poe2/'+hour;
+function reportPending(){return state.snapshot.epoch<completedHour()}
+function freshnessText(){
+ const gap=(completedHour()-state.snapshot.epoch)/3600;
+ return gap>0?'Delayed by '+gap+' report hour'+(gap===1?'':'s'):'Latest completed hour';
+}
+function reportRecovery(){
+ if(!reportPending())return '';
+ return '<div class="notice warn market-recovery"><div><b>Delayed prices · showing older estimates</b><p>For a manual update, <a target="_blank" rel="noopener noreferrer" href="'+gggReport(completedHour())+'">open the latest GGG report ↗</a>, save the JSON and import it here.</p>'+(helperInstalled()?'<p>Market Sync connected · retrying every minute.</p>':'<p><a href="https://github.com/jonz97/Wraeclast_os#automatic-market-sync" target="_blank" rel="noopener">Automatic updates for Chrome and Edge ↗</a></p>')+'</div>'+btn('Import report JSON','import-market','compact')+'</div>';
+}
+function marketStatus(){const end=state.snapshot.epoch+3600;return '<div class="market-status"><div><b>Report window: '+stamp(state.snapshot.epoch)+' – '+stamp(end)+'</b><small>'+fmt(state.snapshot.pairs.length,0)+' supported base-currency pairs'+(state.snapshot.leagueMarkets?' / '+fmt(state.snapshot.leagueMarkets,0)+' league markets':'')+' · <span id="report-age">'+age(state.snapshot.epoch)+'</span> · Checks every 60s</small></div><span id="report-freshness" class="chip '+(reportPending()?'amber':'')+'">'+freshnessText()+'</span></div><div id="report-recovery" data-hour="'+completedHour()+'">'+reportRecovery()+'</div>'}
 function craft(){const r=state.recipes.find(r=>r.id===state.recipeId)||state.recipes[0],values=state.recipes.filter(r=>(state.category==='All'||r.category===state.category)&&(state.craftTier==='All'||state.craftTier==='Premium 20–100 Div'&&r.premium||state.craftTier==='Standard'&&!r.premium)&&(!filter||[r.name,r.goal,r.category].join(' ').toLowerCase().includes(filter.toLowerCase()))).map(ev).sort((a,b)=>Number(b.reached)-Number(a.reached)||Craft.compare(a,b,'profit'));if(!r)return '';
  const e=ev(r),unit=r.unit,own=x=>x/unitRate(unit),available=values.filter(v=>v.reached).length;
  return header('Craft Recipe Library','Plan budget, intermediate and premium 20–100 Divine crafting projects with real quotes and probability-adjusted return.',btn('Weapon Crafting Lab','craft','primary')+btn('Premium 20–100 Div','premium-crafts')+btn('New custom craft','new-recipe')+btn('Refresh market','refresh'))+
@@ -168,12 +178,21 @@ function craft(){const r=state.recipes.find(r=>r.id===state.recipeId)||state.rec
  '<div class="divider"></div><h2>Crafting instructions</h2><div class="list">'+r.steps.map((s,i)=>'<div class="li"><span class="stepnum">'+(i+1)+'</span><div>'+esc(s)+'</div></div>').join('')+'</div><details class="sectiongap"><summary class="gold">Edit recipe details</summary><div class="fields sectiongap"><div class="field"><label>Recipe name</label><input data-rtext="name" value="'+esc(r.name)+'"></div><div class="field"><label>Goal</label><input data-rtext="goal" value="'+esc(r.goal)+'"></div></div><div class="field sectiongap"><label>Requirements</label><textarea data-rtext="requirements">'+esc(r.requirements)+'</textarea></div><div class="field sectiongap"><label>Steps (one per line)</label><textarea data-rtext="steps">'+esc(r.steps.join('\n'))+'</textarea></div></details><div class="actions sectiongap">'+btn('Log craft cost','log-craft','primary')+btn('Duplicate','duplicate','compact')+btn('Delete recipe','delete-recipe','compact danger')+'</div><p class="help">Recipes are carried over from Exile Forge. Verify exact mod tiers and essence behavior on the live 1.0 item and trade site before spending currency.</p></section></div>';
 }
 function activeQuotes(){const q={};for(const [key,val] of Object.entries(state.exchange.quotes||{}))if(isFresh(val.at,LIVE_TTL)&&val.rate>0)q[key]=val.rate;return q}
-function scanNow(){const ex=state.exchange,previous=exResults?.plans?.[exDetail]?.path?.join('/');try{
+function scanNow(){
+ const previous=selectedRoute?.path.join('/')||exResults?.plans?.[exDetail]?.path?.join('/');
+ scanRoutes();
+ const index=exResults.plans.findIndex(p=>p.path.join('/')===previous);
+ exDetail=index<0?0:index;
+ if(selectedRoute){
+   if(index<0)message('The open route no longer meets your filters. Its entered lots are saved.');
+   selectedRoute=index<0?null:{...exResults.plans[index],reportEpoch:state.snapshot.epoch};
+ }
+}
+function scanRoutes(){const ex=state.exchange;try{
  const cap=ex.gold>0?ex.gold:0,funds=ex.wallet>0?Math.max(0,ex.wallet-ex.reserve):Infinity,limit=Math.min(cap||Infinity,funds);
  if(limit===0){exResults={plans:[],exDiv:marketDiv(),exChaos:marketChaos(),cDiv:marketDiv()/marketChaos()};return}
  const snapshot=state.snapshot;const valid=['14','13','10'].every(id=>snapshot.pairs.some(p=>p[0]===id||p[1]===id));if(!valid)throw Error('Missing base currency markets');
  const q=activeQuotes();exResults=Exchange.scan(snapshot,Math.max(1,Math.floor(ex.capital)),ex.buffer,Math.max(1,ex.depth),Number.isFinite(limit)?limit:0,ex.steps,false,q);exResults.plans=exResults.plans.filter(p=>p.roi>=ex.roi);exResults.quoteKeys=Object.keys(q).sort().join('|');
- const i=exResults.plans.findIndex(p=>p.path.join('/')===previous);exDetail=i>=0?i:0;
  }catch(err){exResults={plans:[],error:String(err.message||err)};exDetail=null}}
 const planKey=p=>p.path.join('/')+'@'+state.exchange.capital;
 function actualLots(p){return state.exchange.liveLots?.[planKey(p)]||{}}
@@ -190,12 +209,14 @@ function legMarketNote(l){const r=historicalRange(l);if(!r)return '<p class="hel
 function purchase(p){return p.legs.find(l=>l.to===p.item)||p.legs[0]}
 function saleLeg(p){return p.legs.find(l=>l.from===p.item)||p.legs[p.legs.length-1]}
 function routeRate(p){return p.gold&&p.complete?p.net*10000/p.gold:0}
-function reportCheckText(){return state.marketCheckAt?(state.marketCheckState||'Checked')+' '+new Date(state.marketCheckAt).toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit',second:'2-digit'}):'Waiting for first check'}
-function exchange(){if(!exResults)scanNow();const x=state.exchange,plans=exResults.plans||[],deal=selectedRoute||plans[exDetail]||plans[0],currency=id=>esc(Exchange.items[id]?.name||id),best=plans[0],byEfficiency=[...plans].filter(p=>p.complete&&p.gold>0).sort((a,b)=>routeRate(b)-routeRate(a))[0],lowest=[...plans].filter(p=>p.complete&&p.gold>0).sort((a,b)=>a.gold-b.gold)[0];
+function reportCheckText(){return queuedReport?'New report ready · finish editing to update':marketBusy?'Checking market…':state.marketCheckAt?(state.marketCheckState||'Checked')+' '+new Date(state.marketCheckAt).toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit',second:'2-digit'}):'Waiting for first check'}
+function exchange(){if(!exResults)scanNow();const x=state.exchange,plans=exResults.plans||[],deal=selectedRoute||plans[exDetail]||plans[0],currency=id=>esc(Exchange.items[id]?.name||id);
  const q=(x.search||'').toLowerCase(),display=plans.map((p,i)=>({p,i})).filter(({p})=>(!q||Exchange.items[p.item].name.toLowerCase().includes(q))&&(x.category==='All'||!x.category||Exchange.items[p.item].category===x.category)).sort((a,b)=>x.sort==='efficiency'?routeRate(b.p)-routeRate(a.p):x.sort==='gold'?a.p.gold-b.p.gold:x.sort==='roi'?b.p.roi-a.p.roi:b.p.net-a.p.net);
+ const visible=display.map(row=>row.p);
+ const best=visible.reduce((a,b)=>!a||b.net>a.net?b:a,null),byEfficiency=visible.filter(p=>p.complete&&p.gold>0).sort((a,b)=>routeRate(b)-routeRate(a))[0],lowest=visible.filter(p=>p.complete&&p.gold>0).sort((a,b)=>a.gold-b.gold)[0];
  const features=[['Best estimated profit',best,p=>fmt(p.net)+' Ex'],['Best gold efficiency',byEfficiency,p=>fmt(routeRate(p))+' Ex / 10k'],['Lowest gold cost',lowest,p=>fmt(p.gold,0)+' gold']].map(([label,p,metric])=>'<button class="desk-feature" data-route="'+(p?plans.indexOf(p):0)+'" '+(!p?'disabled':'')+'><small>'+label+'</small><div class="feature-content">'+(p?currencyIcon(p.item,'feature-icon'):'')+'<div><b>'+esc(p?Exchange.items[p.item].name:'No matching route')+'</b><strong>'+esc(p?metric(p):'—')+'</strong><small>'+(p?fmt(p.roi)+'% ROI · '+p.legs.length+' trades':'Adjust filters')+'</small></div></div></button>').join('');
- const cats=[...new Set(plans.map(p=>Exchange.items[p.item].category))].sort();
- return '<div class="market-desk-head"><div class="desk-title"><div><h1>Market arbitrage desk</h1><div class="desk-meta"><span class="chip amber">Hourly estimates</span><span id="report-check-text">'+esc(reportCheckText())+'</span><span>'+fmt(state.snapshot.pairs.length,0)+' supported pairs</span></div></div><div class="actions">'+btn('Refresh market','refresh')+btn('Scan routes','scan','primary')+'</div></div>'+marketStatus()+rateStrip()+'</div>'+
+ const cats=[...new Set(plans.map(p=>Exchange.items[p.item].category))].sort();if(x.category&&x.category!=='All'&&!cats.includes(x.category))cats.push(x.category);
+ return '<div class="market-desk-head"><div class="desk-title"><div><h1>Market arbitrage desk</h1><div class="desk-meta"><span class="chip amber">Hourly estimates</span><span id="report-check-text" role="status">'+esc(reportCheckText())+'</span><span>'+fmt(state.snapshot.pairs.length,0)+' supported pairs</span></div></div><div class="actions">'+btn('Refresh market','refresh')+btn('Scan routes','scan','primary')+'</div></div>'+marketStatus()+rateStrip()+'</div>'+
  '<div class="notice market-warning"><b>Hourly estimates only.</b> Check current in-game prices and stock before trading. <a href="https://www.pathofexile.com/developer/docs/reference#currencyexchange" target="_blank" rel="noopener">Data source</a>.</div>'+
  '<div class="desk-features">'+features+'</div>'+'<div class="notice '+(x.depth<250?'warn':'')+'"><b>'+ (x.depth<100?'Discovery only':x.depth<250?'Broad research':'Conservative volume screen')+' · ×'+fmt(x.depth,0)+'</b> — every leg must fit into at least '+fmt(x.depth,0)+' historical lots per hour. '+(x.depth<250?'Verify thin-market rates carefully.':'Check live rates.')+'</div>'+
  '<section class="panel desk-filter-panel"><div class="paneltitle"><h2>Route filters</h2><span class="chip amber">Manual execution</span></div><div class="fields">'+field('Stake (Div)',x.capital,'capital','ex','min="1" max="100" step="1"')+'<div class="field"><label>Liquidity profiles</label><div class="wl-tabs">'+[50,100,250,500].map(n=>'<button class="btn compact '+(x.depth===n?'primary':'')+'" data-depth-preset="'+n+'">×'+n+'</button>').join('')+'</div></div>'+field('Minimum ROI (%)',x.roi,'roi','ex','min="0" step=".1"')+'</div><details class="wl-fold" id="exchange-advanced" '+(x.advanced?'open':'')+'><summary>Advanced trade filters</summary><div class="fields sectiongap">'+field('Custom liquidity depth',x.depth,'depth','ex','min="1"')+field('Quote buffer (%)',x.buffer,'buffer','ex','min="0" max="25" step=".25"')+field('Gold cap (0 = no cap)',x.gold,'gold','ex','min="0" step="1000"')+'<div class="field"><label>Trade count</label><select data-ex="steps">'+[0,3,4].map(n=>'<option value="'+n+'" '+(n===x.steps?'selected':'')+'>'+(n===0?'Any':n+' trades')+'</option>').join('')+'</select></div>'+field('Gold balance (0 = unknown)',x.wallet,'wallet','ex','min="0" step="1000"')+field('Gold reserve',x.reserve,'reserve','ex','min="0" step="1000"')+field('Gold per map',x.perMap,'perMap','ex','min="0" step="1000"')+'</div></details></section>'+
@@ -307,41 +328,121 @@ function guide(){
  '<section class="panel sectiongap"><h2>Room construction reference</h2><p class="help">Confirmed relationships from game tables. Power, exact upgrade thresholds, room placement, and conversion are validated in-game rather than guaranteed by this simplified planner.</p><div class="tablewrap"><table><thead><tr><th>Room</th><th>Neighbour / requirement</th><th>Value</th><th>Chain role</th></tr></thead><tbody>'+TempleGuide.rooms.map(([k,a,b,c])=>'<tr><td><b>'+esc(R[k].n)+'</b></td><td>'+esc(a)+'</td><td>'+esc(b)+'</td><td><span class="chip '+(c==='Volatile'?'amber':'')+'">'+esc(c)+'</span></td></tr>').join('')+'</tbody></table></div></section>'+
  '<section class="panel sectiongap"><h2>Sources &amp; version notes</h2><p class="source">Reviewed December 23, 2026 · game patch 1.0.1. Guide summaries are original; community measurements are not official rules.</p>'+TempleGuide.sources.map(v=>'<div class="li"><div><b><a href="'+esc(v.url)+'" target="_blank" rel="noopener">'+esc(v.name)+'</a></b><small class="muted">'+esc(v.kind+' · '+v.date)+'</small><p class="muted">'+esc(v.note)+'</p></div></div>').join('')+'</section>';
 }
-function settings(){return header('Settings & Data','Keep your plans under your control, export them, and manage market-source freshness.')+'<div class="grid2"><section class="panel"><h2>Saved workspace</h2><p class="sub">Plans, budgets, prices and ledger records are stored in this browser. They are not sent to GitHub, and do not sync automatically between devices.</p><div class="actions sectiongap">'+btn('Export complete save','export','primary')+btn('Import complete save','import')+btn('Reset to screenshot','reset-screenshot','compact')+btn('New empty temple','empty-temple','compact danger')+'</div><div class="divider"></div><h2>Vault placement hints</h2><p class="help">Enter the green slots your game highlights for its selected restricted room. Use grid notation A1–I9 separated by commas.</p><div class="field sectiongap"><label>Game-highlighted slots</label><input id="hint-input" value="'+state.hints.map(coord).join(', ')+'"></div>'+btn('Update highlighted slots','save-hints','compact')+'<p class="help">These hints are manually recorded and may change with each selected card and cycle.</p></section><section class="panel"><h2>Market data</h2><div class="statrow"><span>Crafting report</span><b>'+stamp(state.market.hour)+'</b></div><div class="statrow"><span>Exchange report</span><b>'+stamp(state.snapshot.epoch)+'</b></div><div class="statrow"><span>League</span><b>Conquerors of Wraeclast</b></div><p class="sub">Refresh checks the published market.json cache and, if it is behind, tries the public GGG hourly currency-exchange endpoint. GitHub checks up to six times an hour; the upstream report covers the prior completed hour. New 1.0.1 Sanguar and Bloodbound Essences are included when traded. If CORS or a missing report blocks an update, the last known report remains with its real timestamp.</p><div class="actions sectiongap">'+btn('Refresh market','refresh','primary')+btn('Import report JSON','import-market')+'</div><p class="help">Import a GGG report (next_change_id + markets) or a Wraeclast OS market cache. No login or GGG credentials are used. <a href="https://poe2db.tw/Currency_Exchange" target="_blank" rel="noopener">Currency catalog and fee reference</a>.</p><div class="divider"></div><h2>Existing tools</h2><p class="sub">Your earlier private sites remain unchanged. You can continue using them for their original live server-backed functions.</p></section></div><section class="panel sectiongap"><h2>About this release</h2><p class="sub">Wraeclast OS v1.4.0 is a static GitHub Pages-ready companion. The room editor and medallion inventory support your 1.0 workflow. The room rules are a documented approximation rather than a complete exact simulator; uncertain screenshot icons are editable. The crafting and arbitrage calculations derive from your existing projects, with historical market data and manual quotes labeled accordingly.</p><div class="field sectiongap"><label>Personal temple notes</label><textarea data-note="notes" placeholder="Record your plan or next cards…">'+esc(state.notes)+'</textarea></div></section>'}
+function settings(){return header('Settings & Data','Keep your plans under your control, export them, and manage market-source freshness.')+'<div class="grid2"><section class="panel"><h2>Saved workspace</h2><p class="sub">Plans, budgets, prices and ledger records are stored in this browser. They are not sent to GitHub, and do not sync automatically between devices.</p><div class="actions sectiongap">'+btn('Export complete save','export','primary')+btn('Import complete save','import')+btn('Reset to screenshot','reset-screenshot','compact')+btn('New empty temple','empty-temple','compact danger')+'</div><div class="divider"></div><h2>Vault placement hints</h2><p class="help">Enter the green slots your game highlights for its selected restricted room. Use grid notation A1–I9 separated by commas.</p><div class="field sectiongap"><label>Game-highlighted slots</label><input id="hint-input" value="'+state.hints.map(coord).join(', ')+'"></div>'+btn('Update highlighted slots','save-hints','compact')+'<p class="help">These hints are manually recorded and may change with each selected card and cycle.</p></section><section class="panel"><h2>Market data</h2><div class="statrow"><span>Crafting report</span><b>'+stamp(state.market.hour)+'</b></div><div class="statrow"><span>Exchange report</span><b>'+stamp(state.snapshot.epoch)+'</b></div><div class="statrow"><span>League</span><b>Conquerors of Wraeclast</b></div><p class="sub">The desk checks for completed GGG reports every minute and on return to this tab. The time the report ended determines its age. <a href="https://github.com/jonz97/Wraeclast_os#automatic-market-sync" target="_blank" rel="noopener">Optional Market Sync for Chrome and Edge ↗</a> can get a missing report directly from GGG. New 1.0.1 Sanguar and Bloodbound Essences are included when traded. If publication falls behind, the desk labels older prices and offers the official report for manual import.</p><div class="actions sectiongap">'+btn('Refresh market','refresh','primary')+btn('Import report JSON','import-market')+'</div><p class="help">Import a GGG report (next_change_id + markets) or a Wraeclast OS market cache. No login or GGG credentials are used. <a href="https://poe2db.tw/Currency_Exchange" target="_blank" rel="noopener">Currency catalog and fee reference</a>.</p><div class="divider"></div><h2>Existing tools</h2><p class="sub">Your earlier private sites remain unchanged. You can continue using them for their original live server-backed functions.</p></section></div><section class="panel sectiongap"><h2>About this release</h2><p class="sub">Wraeclast OS v1.5.1 is a static GitHub Pages-ready companion. The room editor and medallion inventory support your 1.0 workflow. The room rules are a documented approximation rather than a complete exact simulator; uncertain screenshot icons are editable. The crafting and arbitrage calculations derive from your existing projects, with historical market data and manual quotes labeled accordingly.</p><div class="field sectiongap"><label>Personal temple notes</label><textarea data-note="notes" placeholder="Record your plan or next cards…">'+esc(state.notes)+'</textarea></div></section>'}
 function currentRecipe(){return state.recipes.find(r=>r.id===state.recipeId)||state.recipes[0]}
 function exportSave(){const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='wraeclast-os-save.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);message('Workspace save exported.')}
-function processReport(raw){const epoch=Number(raw.next_change_id)-3600;if(!Number.isInteger(epoch)||epoch%3600!==0||!Array.isArray(raw.markets))throw Error('Invalid GGG report');const market=Market.parseHour(raw,epoch),pairs=[],ranges={};let leagueMarkets=0,unsupported=0;for(const row of raw.markets){if(row.league!==Market.league)continue;leagueMarkets++;const [ka,kb]=row.market_pair,a=exchangeKeys[ka],b=exchangeKeys[kb],x=Number(row.volume_traded[ka]),y=Number(row.volume_traded[kb]);if(!a||!b||!Exchange.items[a]||!Exchange.items[b]){unsupported++;continue}if(a===b||!([a,b].some(k=>['14','13','10'].includes(k)))||!Number.isSafeInteger(x)||!Number.isSafeInteger(y)||x<=0||y<=0)continue;pairs.push([a,b,x,y]);const low=Number(row.lowest_ratio?.[kb])/Number(row.lowest_ratio?.[ka]),high=Number(row.highest_ratio?.[kb])/Number(row.highest_ratio?.[ka]);if(low>0&&high>0&&Number.isFinite(low)&&Number.isFinite(high))ranges[a+'/'+b]=[Math.min(low,high),Math.max(low,high)];}
+function processReport(raw){const epoch=Number(raw.next_change_id)-3600;if(!Number.isSafeInteger(epoch)||epoch<=0||epoch>completedHour()||epoch%3600!==0||!Array.isArray(raw.markets))throw Error('Invalid GGG report');const market=Market.parseHour(raw,epoch),pairs=[],ranges={};let leagueMarkets=0,unsupported=0;for(const row of raw.markets){if(row.league!==Market.league)continue;leagueMarkets++;const [ka,kb]=row.market_pair,a=exchangeKeys[ka],b=exchangeKeys[kb],x=Number(row.volume_traded[ka]),y=Number(row.volume_traded[kb]);if(!a||!b||!Exchange.items[a]||!Exchange.items[b]){unsupported++;continue}if(a===b||!([a,b].some(k=>['14','13','10'].includes(k)))||!Number.isSafeInteger(x)||!Number.isSafeInteger(y)||x<=0||y<=0)continue;pairs.push([a,b,x,y]);const low=Number(row.lowest_ratio?.[kb])/Number(row.lowest_ratio?.[ka]),high=Number(row.highest_ratio?.[kb])/Number(row.highest_ratio?.[ka]);if(low>0&&high>0&&Number.isFinite(low)&&Number.isFinite(high))ranges[a+'/'+b]=[Math.min(low,high),Math.max(low,high)];}
  const bases=new Set(['14','13','10']);if(new Set(pairs.filter(([a,b])=>bases.has(a)&&bases.has(b)).map(([a,b])=>[a,b].sort().join('/'))).size!==3)throw Error('Missing base exchange markets');return{market,snapshot:{epoch,pairs,ranges,source:'GGG',leagueMarkets,unsupported,catalogVersion:MARKET_CATALOG_VERSION}}}
-function acceptMarket(raw){const data=raw.market&&raw.snapshot?raw:processReport(raw);if(!data.market?.rates?.[Market.DIV]||!Number.isFinite(data.market.hour)||!Array.isArray(data.snapshot.pairs)||!Number.isFinite(data.snapshot.epoch))throw Error('Invalid market cache');let fresh=false;if(data.market.hour>=state.market.hour){state.market=data.market;fresh=true}if(data.snapshot.epoch>=state.snapshot.epoch){state.snapshot=data.snapshot;fresh=true}if(!fresh)throw Error('Report is older than your current data');exResults=null;save()}
-let marketBusy=false,lastDirectAttempt=0,marketRenderPending=false,lastGearFreshness='',lastWeaponFreshness=null;
-async function readMarket(url){const res=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(10000)});if(!res.ok)throw Error('HTTP '+res.status);const raw=await res.json();return raw.market&&raw.snapshot?raw:processReport(raw)}
-async function refresh(manual=true){
- if(marketBusy)return;marketBusy=true;
- if(manual)message('Checking the most recent completed market report…');
- const target=(Math.floor(Date.now()/3600000)-1)*3600,prior=state.snapshot.epoch;
+function acceptMarket(raw){const data=raw.market&&raw.snapshot?raw:processReport(raw);if(!data.market?.rates?.[Market.DIV]||!Number.isFinite(data.market.hour)||!Array.isArray(data.snapshot.pairs)||!Number.isSafeInteger(data.snapshot.epoch)||data.snapshot.epoch%3600||data.snapshot.epoch>completedHour()||data.market.hour>completedHour())throw Error('Invalid market cache');let fresh=false;if(data.market.hour>=state.market.hour){state.market=data.market;fresh=true}if(data.snapshot.epoch>=state.snapshot.epoch){state.snapshot=data.snapshot;fresh=true}if(!fresh)throw Error('Report is older than your current data');exResults=null;save()}
+let marketBusy=false,queuedReport=null,lastGearFreshness='',lastWeaponFreshness=null;
+const editingMarket=()=>['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName);
+const needsReport=epoch=>epoch>state.snapshot.epoch||epoch>state.market.hour||
+ (epoch===state.snapshot.epoch&&state.snapshot.catalogVersion!==MARKET_CATALOG_VERSION);
+
+async function readJSON(url){
+ const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),12000);
  try{
-   const cached=await readMarket('market.json?ts='+Date.now()).catch(()=>null);
-   let latest=cached;
-   // A CDN report is complete only AFTER the reported hour. Try newest first, then previous hours.
-   if((!cached||cached.snapshot.epoch<target)&&(manual||Date.now()-lastDirectAttempt>=60000)){
-     lastDirectAttempt=Date.now();
-     for(let off=0;off<(cached?1:2);off++){
-       const wanted=target-off*3600;
-       if(latest&&latest.snapshot.epoch>=wanted)break;
-       const candidate=await readMarket('https://web.poecdn.com/api/currency-exchange/poe2/'+wanted).catch(()=>null);
-       if(candidate&&(!latest||candidate.snapshot.epoch>latest.snapshot.epoch)){latest=candidate;break}
-     }
-   }
-   if(latest&&(latest.snapshot.epoch>state.snapshot.epoch||latest.market.hour>state.market.hour||latest.snapshot.epoch===state.snapshot.epoch&&latest.snapshot.catalogVersion!==state.snapshot.catalogVersion)){acceptMarket(latest);marketRenderPending=true}
-   state.marketCheckAt=Date.now();state.marketCheckState=latest?(latest.snapshot.epoch>=target?'Latest report checked':'Newer report not available'):'Check failed · saved report';save();if(manual)message(state.snapshot.epoch>prior?'Market updated · '+stamp(state.snapshot.epoch):'Latest verified report retained · '+stamp(state.snapshot.epoch));
-   if(manual||marketRenderPending&&!['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName||'')){render();marketRenderPending=false}
- }catch(err){state.marketCheckAt=Date.now();state.marketCheckState='Check failed · saved report';save();if(manual)message('Refresh failed; last verified report retained. '+err.message)}finally{marketBusy=false}
+   const response=await fetch(url,{cache:'no-store',credentials:'omit',signal:ctrl.signal});
+   if(!response.ok)throw Error('HTTP '+response.status);
+   return await response.json();
+ }finally{clearTimeout(timer)}
+}
+
+function helperInstalled(){return document.documentElement?.dataset?.wosMarketSync==='1'}
+function helperReport(){
+ const id=Date.now();
+ return new Promise((resolve,reject)=>{
+   const stop=()=>{clearTimeout(timer);window.removeEventListener('message',receive)};
+   const receive=event=>{
+     if(event.source!==window||event.origin!==location.origin||event.data?.type!=='wos:hour'||event.data.id!==id)return;
+     stop();
+     try{
+       const data=processReport(event.data.report);
+       if(data.snapshot.epoch!==completedHour())throw Error('Helper report unavailable');
+       resolve({epoch:data.snapshot.epoch,data,direct:true});
+     }catch(err){reject(err)}
+   };
+   const timer=setTimeout(()=>{stop();reject(Error('Helper timed out'))},15000);
+   window.addEventListener('message',receive);
+   window.postMessage({type:'wos:request-hour',id},location.origin);
+ });
+}
+
+async function latestReport(manual){
+ // Check the small index first. The two files ship together in one Pages deployment.
+ const key='?check='+Math.floor(Date.now()/(manual?1:60000));
+ const info=await readJSON('market-status.json'+key).catch(()=>null);
+ const epoch=Number(info?.next_change_id)-3600;
+ const valid=info?.league===Market.league&&Number.isSafeInteger(epoch)&&epoch>0&&epoch%3600===0&&epoch<=completedHour();
+ const target=completedHour();
+ if((!valid||epoch<target)&&needsReport(target)&&helperInstalled()){
+   const direct=await helperReport().catch(()=>null);
+   if(direct)return direct;
+ }
+ if(valid&&!needsReport(epoch))return {epoch};
+ // Older deployments only have market.json. Always validate the actual payload.
+ try{
+   const data=processReport(await readJSON('market.json'+(valid?'?hour='+epoch:key)));
+   if(valid&&data.snapshot.epoch<epoch)throw Error('Pages report is behind its index');
+   return {epoch:data.snapshot.epoch,data};
+ }catch(err){
+   if(valid&&epoch>=target&&needsReport(target)&&helperInstalled())return helperReport();
+   throw err;
+ }
+}
+
+function applyQueuedReport(){
+ if(!queuedReport||editingMarket())return false;
+ const next=queuedReport;
+ queuedReport=null;
+ if(!needsReport(next.snapshot.epoch))return false;
+ acceptMarket(next);
+ render();
+ return true;
+}
+
+function updateMarketStatus(){
+ if(page!=='exchange')return;
+ const check=$('#report-check-text'),ageNode=$('#report-age'),fresh=$('#report-freshness'),recovery=$('#report-recovery');
+ if(check)check.textContent=reportCheckText();
+ if(ageNode)ageNode.textContent=age(state.snapshot.epoch);
+ if(fresh){
+   fresh.textContent=freshnessText();
+   fresh.classList.toggle('amber',reportPending());
+ }
+ if(recovery&&Number(recovery.dataset.hour)!==completedHour()){
+   recovery.dataset.hour=String(completedHour());
+   recovery.innerHTML=reportRecovery();
+ }
+}
+
+async function refresh(manual=true){
+ if(marketBusy){if(manual)message('Already checking the market…');return}
+ marketBusy=true;
+ updateMarketStatus();
+ const target=completedHour(),prior=state.snapshot.epoch;
+ try{
+   const latest=await latestReport(manual);
+   if(latest.data&&needsReport(latest.epoch)&&(!queuedReport||latest.epoch>=queuedReport.snapshot.epoch))queuedReport=latest.data;
+   state.marketCheckState=latest.direct?'Official report received':latest.epoch>=target?'Latest report checked':
+     !needsReport(target)?'Latest report retained':'Published report delayed';
+ }catch(err){
+   state.marketCheckState='Check failed · retained prices';
+ }finally{
+   state.marketCheckAt=Date.now();
+   marketBusy=false;
+   if(!applyQueuedReport())save();
+   updateMarketStatus();
+ }
+ if(manual)message(queuedReport?'New report ready. Finish editing to update routes.':
+   state.snapshot.epoch>prior?'Routes updated · '+stamp(state.snapshot.epoch):
+   state.marketCheckState+' · '+freshnessText());
 }
 function appendLedger(source,name,cost=0,gold=0){state.ledger.unshift({date:Date.now(),source,name,cost,gold,sold:null});save();message('Added to ledger · enter actual sale after completion.')}
 function newRecipe(){const r=Recipes.blank();r.id='custom-'+Date.now();r.name='New custom craft';r.goal='Your desired item';r.quote={goal:state.roi};state.recipes.unshift(r);state.recipeId=r.id;state.category='All';filter='';render()}
 function approve(s){return window.confirm(s)}
 document.addEventListener('click',async e=>{
- const b=e.target.closest('button');if(!b)return;const d=b.dataset;if(b.id==='hamb'){$('.sidebar').classList.toggle('open');return}if(d.page){go(d.page);return}if(d.depthPreset){state.exchange.depth=Number(d.depthPreset);state.exchange.depthVersion=2;selectedRoute=null;exResults=null;render();return}if(Object.keys(d).some(k=>k.startsWith('wl'))&&weaponClick(d))return;
+ const b=e.target.closest('button');if(!b)return;const d=b.dataset;if(b.id==='hamb'){$('.sidebar').classList.toggle('open');return}if(d.page){go(d.page);if(d.page==='exchange'&&Date.now()-state.marketCheckAt>15000)refresh(false);return}if(d.depthPreset){state.exchange.depth=Number(d.depthPreset);state.exchange.depthVersion=2;selectedRoute=null;exResults=null;render();return}if(Object.keys(d).some(k=>k.startsWith('wl'))&&weaponClick(d))return;
  if(d.tile!==undefined){if(simulation){message('Discard or apply the preview before editing.');return}setTile(Number(d.tile));return}
  if(d.layout){if(!TempleLayouts.templates[d.layout])return;state.targetPlan=d.layout;state.targetOverlay=true;state.strategy=TempleLayouts.templates[d.layout].mode;render();return}if(d.room){selectTool(d.room);return}if(d.offer!==undefined){selectOffer(Number(d.offer));return}if(d.med){selectMed(d.med);return}if(d.recipe){state.recipeId=d.recipe;render();return}if(d.route!==undefined){exDetail=Number(d.route);selectedRoute=exResults?.plans[exDetail]?{...exResults.plans[exDetail],reportEpoch:state.snapshot.epoch}:null;render();document.querySelector('#route-execution')?.scrollIntoView?.({behavior:'smooth',block:'start'});return}if(d.confirmleg!==undefined){const plan=selectedRoute||exResults?.plans[exDetail]||exResults?.plans[0];if(!plan)return;const i=+d.confirmleg,l=actualLots(plan)[i];if(!l||!Number.isSafeInteger(l.pay)||!Number.isSafeInteger(l.take)||l.pay<1||l.take<1){message('Enter positive whole quantities and check stock in-game first.');return}l.stock=true;l.at=Date.now();const leg=plan.legs[i];state.exchange.quotes[leg.from+'/'+leg.to]={rate:l.take/l.pay,at:l.at};render();return}
  if(d.ledgerdel!==undefined){if(approve('Remove this ledger entry?')){state.ledger.splice(Number(d.ledgerdel),1);render()}return}
@@ -359,7 +460,7 @@ document.addEventListener('click',async e=>{
  if(a==='add-med'){if(Object.values(state.med).reduce((a,b)=>a+b,0)>=6){message('Six medallions already recorded.');return}checkpoint();const k=$('#med-type').value;state.med[k]=(state.med[k]||0)+1;render();return}
  if(a==='save-hints'){const text=$('#hint-input').value,parts=text.toUpperCase().split(/[,\s]+/).filter(Boolean);if(parts.some(t=>!/^([A-I])([1-9])$/.test(t))){message('Use coordinates like B6, A9.');return}checkpoint();state.hints=[...new Set(parts.map(t=>idx(t.charCodeAt(0)-65,Number(t[1])-1)))];render();message('Highlighted slots saved.');return}
  if(a==='reset-screenshot'||a==='empty-temple'){if(approve(a==='reset-screenshot'?'Replace your current temple with the screenshot reconstruction?':'Clear your current temple layout?')){checkpoint();const init=initial();state.board=a==='empty-temple'?{76:{type:'path',tier:1}}:init.board;state.entrance=76;state.hints=a==='empty-temple'?[]:init.hints;state.offers=a==='empty-temple'?[]:init.offers;state.offerSlots=[];state.placementHistory=[];state.med=a==='empty-temple'?{}:init.med;state.layout=a==='empty-temple'?'Custom temple':init.layout;state.restrictedPlaced=0;tool='inspect';go('temple')}return}
- if(a==='export'){exportSave();return}if(a==='import'||a==='import-market'){$('#import').dataset.mode=a;$('#import').click();return}if(a==='refresh'){await refresh();return}if(a==='scan'){scanNow();render();message('Routes recalculated.');return}if(a==='clear-lots'){const p=selectedRoute||exResults?.plans[exDetail]||exResults?.plans[0];if(p)delete state.exchange.liveLots[planKey(p)];render();return}
+ if(a==='export'){exportSave();return}if(a==='import'||a==='import-market'){$('#import').dataset.mode=a;$('#import').click();return}if(a==='refresh'){await refresh();return}if(a==='scan'){if(!applyQueuedReport()){scanNow();render()}message('Routes recalculated.');return}if(a==='clear-lots'){const p=selectedRoute||exResults?.plans[exDetail]||exResults?.plans[0];if(p)delete state.exchange.liveLots[planKey(p)];render();return}
  if(a==='premium-crafts'){state.craftTier='Premium 20–100 Div';state.category='All';filter='';const r=state.recipes.find(r=>r.premium);if(r)state.recipeId=r.id;render();return}if(a==='new-recipe'){state.craftTier='All';newRecipe();return}const r=currentRecipe();
  if(a==='add-part'){r.items.push({name:'New ingredient',qty:1,price:null,gold:null});render();return}
  if(a==='remove-part'){if(r.items.length>1){r.items.pop();render()}return}
@@ -394,7 +495,7 @@ document.addEventListener('change',e=>{
  if(d.exview){state.exchange[d.exview]=v;render();return}
  if(d.lot){const p=selectedRoute||exResults?.plans[exDetail]||exResults?.plans[0];if(!p)return;selectedRoute=p.reportEpoch?p:{...p,reportEpoch:state.snapshot.epoch};const [i,k]=d.lot.split('/'),lots=state.exchange.liveLots??={};const row=(lots[planKey(p)]??={})[i]??={};row[k]=v===''?null:Number(v);row.stock=false;row.at=0;save();const live=$('#live-summary');if(live)live.innerHTML=liveSummary(p);return}
  if(d.ex){if(['capital','depth','buffer'].includes(d.ex))selectedRoute=null;const limits={capital:[1,100],buffer:[0,25],depth:[1,1000000],gold:[0,1e10],roi:[0,10000],steps:[0,4],wallet:[0,1e10],reserve:[0,1e10],perMap:[0,1e10]};state.exchange[d.ex]=num(v,...(limits[d.ex]||[0,1e9]));if(['capital','depth','steps'].includes(d.ex))state.exchange[d.ex]=Math.floor(state.exchange[d.ex]);exResults=null;render();return}
- if(d.quote){if(Number(v)>0)state.exchange.quotes[d.quote]={rate:Number(v),at:Date.now()};else delete state.exchange.quotes[d.quote];save();message('Quote recorded for 60 seconds. Re-scan to use it.');return}
+ if(d.quote){if(Number(v)>0)state.exchange.quotes[d.quote]={rate:Number(v),at:Date.now()};else delete state.exchange.quotes[d.quote];scanNow();render();message(Number(v)>0?'Quote applied for 60 seconds.':'Quote removed.');return}
  const r=currentRecipe();if(d.owned!==undefined){const s=new Set(state.checked[r.id]||[]);if(el.checked)s.add(+d.owned);else s.delete(+d.owned);state.checked[r.id]=[...s];render();return}
  if(d.partname!==undefined){const i=+d.partname,m=Recipes.ingredient(v,r.items[i].qty);r.items[i]={...m,price:r.items[i].price};if(i===0&&gearQuote(r))r.quote={...r.quote,baseAt:0,unavailable:false};render();return}
  if(d.partqty!==undefined){r.items[+d.partqty].qty=Math.max(1,Math.floor(num(v)));render();return}
@@ -405,15 +506,23 @@ document.addEventListener('change',e=>{
 });
 document.addEventListener('toggle',e=>{if(e.target.id==='exchange-advanced'){state.exchange.advanced=e.target.open;save()}},true);
 document.addEventListener('input',e=>{if(e.target.id==='recipe-search'||e.target.id==='market-search'){const id=e.target.id,v=e.target.value;if(id==='recipe-search')filter=v;else state.exchange.search=v;const pos=v.length;render();const inp=$('#'+id);inp.focus?.();inp.setSelectionRange?.(pos,pos)}});
-$('#import').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{const raw=JSON.parse(await f.text());if(e.target.dataset.mode==='import-market'){acceptMarket(raw);message('Market data imported.')}else{if(raw.version!==1||!raw.board||!Array.isArray(raw.recipes)||!raw.recipes.length||!Array.isArray(raw.ledger)||!raw.market||!raw.snapshot)throw Error('Not a Wraeclast OS save');if(!Object.entries(raw.board).every(([i,v])=>Number.isInteger(+i)&&+i>=0&&+i<81&&R[v.type]&&[1,2,3,4].includes(v.tier)))throw Error('Invalid room data');if(!approve('Replace this browser workspace with the imported save?'))return;state=mergePremium({...initial(),...raw,targetPlan:raw.targetPlan??(raw.strategy==='snake'?'snake':'boss'),premiumCatalogVersion:raw.premiumCatalogVersion||0,exchange:{...initial().exchange,...raw.exchange},guide:{...initial().guide,...raw.guide}});exResults=null;selectedRoute=null;undo=[];tool='inspect';message('Workspace imported.')}render()}catch(err){message('Import failed: '+err.message)}finally{e.target.value=''}});
+$('#import').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{const raw=JSON.parse(await f.text());if(e.target.dataset.mode==='import-market'){acceptMarket(raw);state.marketCheckState='Imported report';state.marketCheckAt=Date.now();message('Market data imported.')}else{if(raw.version!==1||!raw.board||!Array.isArray(raw.recipes)||!raw.recipes.length||!Array.isArray(raw.ledger)||!raw.market||!raw.snapshot)throw Error('Not a Wraeclast OS save');if(!Object.entries(raw.board).every(([i,v])=>Number.isInteger(+i)&&+i>=0&&+i<81&&R[v.type]&&[1,2,3,4].includes(v.tier)))throw Error('Invalid room data');if(!approve('Replace this browser workspace with the imported save?'))return;state=mergePremium({...initial(),...raw,targetPlan:raw.targetPlan??(raw.strategy==='snake'?'snake':'boss'),premiumCatalogVersion:raw.premiumCatalogVersion||0,exchange:{...initial().exchange,...raw.exchange},guide:{...initial().guide,...raw.guide}});exResults=null;selectedRoute=null;undo=[];tool='inspect';message('Workspace imported.')}render()}catch(err){message('Import failed: '+err.message)}finally{e.target.value=''}});
 render();
 
-// Refresh on entry, hourly cache checks, and upon returning to the tab.
+// Recheck on entry, every minute and when returning to the tab.
 // Background refresh avoids overwriting active form edits.
 if(typeof fetch==='function'&&typeof document.activeElement!=='undefined'){
- refresh(false);setInterval(()=>refresh(false),60000);
- setInterval(()=>{if(page==='exchange'){const p=selectedRoute||exResults?.plans[exDetail]||exResults?.plans[0],live=$('#live-summary'),check=$('#report-check-text');if(p&&live)live.innerHTML=liveSummary(p);if(check)check.textContent=reportCheckText();const reportAge=$('#report-age');if(reportAge)reportAge.textContent=age(state.snapshot.epoch);
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>refresh(false),{once:true});
+ else refresh(false);
+ setInterval(()=>{if(!document.hidden)refresh(false)},60000);
+ setInterval(()=>{
+  applyQueuedReport();
+  if(page==='exchange'){
+   updateMarketStatus();
+   const p=selectedRoute||exResults?.plans[exDetail]||exResults?.plans[0],live=$('#live-summary');
+   if(p&&live)live.innerHTML=liveSummary(p);
   const keys=Object.keys(activeQuotes()).sort().join('|');if(exResults?.quoteKeys!==undefined&&keys!==exResults.quoteKeys&&!['INPUT','SELECT','TEXTAREA'].includes(document.activeElement?.tagName||'')){const cur=exResults.plans[exDetail];if(cur&&Object.keys(actualLots(cur)).length&&!selectedRoute)selectedRoute={...cur,reportEpoch:state.snapshot.epoch};exResults=null;render()}
  }else if(page==='craft'){const fresh=isFresh(weaponPlan().quoteAt);if(lastWeaponFreshness!==fresh&&!['INPUT','SELECT','TEXTAREA'].includes(document.activeElement?.tagName||'')){lastWeaponFreshness=fresh;render()}}else if(page==='recipes'){const key=state.recipes.filter(gearQuote).map(r=>{const q=quoteStatus(r);return (q.base?'1':'0')+(q.sale?'1':'0')}).join('');if(lastGearFreshness!==key&&!['INPUT','SELECT','TEXTAREA'].includes(document.activeElement?.tagName||'')){lastGearFreshness=key;render()}}},1000);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)refresh(false)});
+ addEventListener('pageshow',e=>{if(e.persisted)refresh(false)});
 }

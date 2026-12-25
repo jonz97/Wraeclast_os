@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "Wraeclast OS Market Sync",
+  "version": "1.0.0",
+  "description": "Read the last completed Path of Exile 2 exchange report for Wraeclast OS when its published feed is delayed.",
+  "host_permissions": ["https://web.poecdn.com/*"],
+  "background": {"service_worker": "market.js"},
+  "content_scripts": [{
+    "matches": ["https://jonz97.github.io/Wraeclast_os/*"],
+    "js": ["bridge.js"],
+    "run_at": "document_start"
+  }]
+}

@@ -1,5 +1,19 @@
-# Wraeclast OS v1.5.0
+# Wraeclast OS v1.5.1
 A dependency-free, static PoE2 1.0 endgame dashboard for Conquerors of Wraeclast.
+
+## Automatic market sync
+
+Open the [arbitrage desk](https://jonz97.github.io/Wraeclast_os/#exchange). The desk checks the published hour every 60 seconds while visible, and checks again when you return. Prices use [GGG’s completed hourly trades](https://www.pathofexile.com/developer/docs/reference#currencyexchange). Check quantities, stock and gold in game before trading.
+
+GitHub may delay scheduled deployments for hours. The desk flags the gap and keeps your newest validated report. To fill gaps automatically on desktop, install the optional helper once.
+
+1. Download [market-helper.zip](https://jonz97.github.io/Wraeclast_os/market-helper.zip) and extract it to a folder you will keep. The three source files are in [market-helper](market-helper/).
+2. Open `chrome://extensions` in Chrome or `edge://extensions` in Edge. Enable **Developer mode**, click **Load unpacked**, and select the extracted folder containing `manifest.json`.
+3. Reload the [arbitrage desk](https://jonz97.github.io/Wraeclast_os/#exchange). If the published data is behind, the helper requests the newest completed hour from GGG. Look for **Latest completed hour**. Remove the helper from your browser’s Extensions page at any time.
+
+The helper runs only on this project’s Pages path. Its background worker can read `web.poecdn.com` and uses a fixed PoE2 report URL. It accepts no URL from the page, sends no game or browser credentials, and saves no account data. It cannot place orders. If you prefer to skip installation, a delayed desk links directly to GGG’s report. Open it, save the JSON, then use **Import report JSON**.
+
+The market table and selected route are recalculated together. If a route drops out, the execution panel closes and keeps the entered lots saved by route and stake. While editing, finish the field to apply a queued update. A manual conversion override remains under your control.
 
 ## Deploy on GitHub Pages
 1. Create a public repository named `wraeclast-os`. Upload the contents of this archive to its root, including the hidden `.github` folder.
@@ -26,7 +40,7 @@ Open index.html directly, or start a static server with `python3 -m http.server 
 ## Version 1.1 / PoE2 1.0.1
 - Original summaries of 1.0 community guides in `temple-guides.js`: boss progression and permanent snake options, source links, room reference, medallion reserve, ranked offers and patch-specific restricted placement counter.
 - Added all six Terraforming Research biome rooms, an Atziri marker and Secrets of the Ancients bonus tracking. Exact connections, tier calculations and destabilisation remain estimates.
-- Market report freshness is based on the end of its completed hour. The browser polls the published cache and can try the public endpoint when it is behind. No live order-book access; current manual prices must still be confirmed in game.
+- Market report freshness is based on the end of its completed hour. The browser polls the published cache. A Chrome or Edge helper can fetch missing reports directly. No live order-book access; current manual prices must still be confirmed in game.
 
 
 ## Version 1.2 / PoE2 1.0.1

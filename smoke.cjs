@@ -166,3 +166,58 @@ call('weaponClick({wlView:"research"})');
 assert.equal(call('state.craftView'),'research');
 assert(elem('#app').innerHTML.includes('Weighted market research'));
 console.log('PASS: nine normal modifier pools, 1.0.1 estimated jewellery adjustments, conservative outcome-specific comparables, quote expiration, hit/miss session, reset, actual sale ledger, guided stages.');
+
+// Simulate time advancing while the desk is open, without hitting the network.
+async function marketRefreshTests(){
+ ctx.AbortController=AbortController;
+ const start=call('completedHour()');
+ const [div,ex,chaos,vaal]=call('[Market.DIV,Market.EX,CHAOS_KEY,"Metadata/Items/Currency/CurrencyCorrupt"]');
+ const league=call('Market.league');
+ const pair=(a,b,x,y)=>({league,market_pair:[a,b],volume_traded:{[a]:x*100000,[b]:y*100000}});
+ const report=(epoch,rate)=>({next_change_id:epoch+3600,markets:[
+   pair(div,ex,1,300),pair(div,chaos,1,30),pair(chaos,ex,1,10),
+   pair(div,vaal,1,100),pair(vaal,ex,1,rate)
+ ]});
+ let raw=report(start-7200,5),downloads=0;
+ ctx.fetch=async url=>({ok:true,json:async()=>{
+   if(url.startsWith('market-status.json'))return {league,next_change_id:raw.next_change_id};
+   assert(url.startsWith('market.json?')); downloads++;return raw;
+ }});
+ call('state=initial();state.market={...state.market,hour:0};state.snapshot={...state.snapshot,epoch:0};selectedRoute=null;exResults=null;go("exchange")');
+ await call('refresh(false)');
+ assert.equal(call('state.snapshot.epoch'),start-7200);
+ assert(elem('#app').innerHTML.includes('Delayed by 2 report hours'));
+ const first=call('exResults.plans[0].net');
+ call('selectedRoute={...exResults.plans[0],reportEpoch:state.snapshot.epoch};state.exchange.liveLots[planKey(selectedRoute)]={0:{pay:1}}');
+ raw=report(start-3600,4);
+ ctx.document.activeElement={tagName:'INPUT'};
+ await call('refresh(false)');
+ assert.equal(call('state.snapshot.epoch'),start-7200);
+ assert.equal(call('exResults.plans[0].net'),first);
+ ctx.document.activeElement=null;
+ assert.equal(call('applyQueuedReport()'),true);
+ assert.equal(call('selectedRoute.reportEpoch'),start-3600);
+ assert.equal(call('selectedRoute.net'),call('exResults.plans[0].net'));
+ assert(call('selectedRoute.net')<first);
+ assert.equal(call('actualLots(selectedRoute)[0].pay'),1);
+ raw=report(start,3);
+ await call('refresh(false)');
+ assert.equal(call('selectedRoute'),null);
+ assert.equal(call('exResults.plans.length'),0);
+ assert.equal(call('state.market.hour'),start);
+ assert(!elem('#app').innerHTML.includes('Delayed prices'));
+ await call('refresh(false)');
+ assert.equal(downloads,3);
+ raw=report(start-3600,5);
+ await call('refresh(false)');
+ assert.equal(call('state.snapshot.epoch'),start);
+ raw=report(start+3600,5);
+ await call('refresh(false)');
+ assert.equal(call('state.snapshot.epoch'),start);
+ assert.match(call('state.marketCheckState'),/failed/);
+ ctx.fetch=async()=>{throw Error('offline')};
+ await call('refresh(false)');
+ assert.equal(call('state.snapshot.epoch'),start);
+ console.log('PASS: hourly updates, quote edits, selected route repricing and removal, small polls, rollback protection and outages.');
+}
+marketRefreshTests().catch(error=>{console.error(error);process.exitCode=1});

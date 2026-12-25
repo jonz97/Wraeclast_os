@@ -4,6 +4,7 @@ import pathlib
 import sys
 import time
 import urllib.request
+import zipfile
 
 dest = pathlib.Path(sys.argv[1] if len(sys.argv)>1 else "market.json")
 league = "Conquerors of Wraeclast"
@@ -11,7 +12,7 @@ target = int(time.time()//3600-1)*3600
 previous_url = "https://jonz97.github.io/Wraeclast_os/market.json"
 prefix = "Metadata/Items/Currency/"
 bases = {prefix+x for x in ("CurrencyRerollRare","CurrencyModValues","CurrencyAddModToRare")}
-headers = {"User-Agent":"WraeclastOS/1.1 (public currency exchange report)","Accept":"application/json"}
+headers = {"User-Agent":"WraeclastOS/1.5.1 (+https://jonz97.github.io/Wraeclast_os/)","Accept":"application/json"}
 
 def read(url):
     request = urllib.request.Request(url,headers=headers)
@@ -62,4 +63,14 @@ if best is None:
 epoch,payload=best
 dest.parent.mkdir(parents=True,exist_ok=True)
 dest.write_text(json.dumps(payload,separators=(",",":")),encoding="utf-8")
+# A minute check should not cost a multi-megabyte download.
+dest.with_name("market-status.json").write_text(
+    json.dumps({"next_change_id":epoch+3600, "league":league}), encoding="utf-8"
+)
 print("Published report",time.strftime("%Y-%m-%d %H:%M UTC",time.gmtime(epoch)),len(payload["markets"]),"markets")
+
+# Ship the optional direct sync client with the market files, from reviewed sources only.
+helper = pathlib.Path(__file__).resolve().parents[1] / "market-helper"
+with zipfile.ZipFile(dest.with_name("market-helper.zip"), "w", zipfile.ZIP_DEFLATED) as bundle:
+    for name in ("manifest.json", "bridge.js", "market.js"):
+        bundle.write(helper / name, name)
